@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '../../components/AppShell';
 import { Notice, WeekStylePicker } from '../../components/ui';
-import { loadProfile, saveProfile, loadStats, resetLearning } from '../../lib/data';
+import { loadProfile, saveProfile, loadStats, resetLearning, clearEverything } from '../../lib/data';
 import { supabase } from '../../lib/supabase';
 
 export default function SettingsPage() {
@@ -21,6 +21,7 @@ function Settings({ session }) {
   const [isNew, setIsNew] = useState(false);
   const [stats, setStats] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
 
@@ -69,6 +70,26 @@ function Settings({ session }) {
       await load();
     } catch (e) {
       setErr(e.message);
+    }
+  }
+
+  async function clearAll() {
+    if (
+      !window.confirm(
+        'Clear your week? This deletes all your commitments, tasks, plans and check-ins, and resets what FreeWeek has learned. Your settings stay. This cannot be undone.'
+      )
+    )
+      return;
+    setClearing(true);
+    setErr('');
+    try {
+      await clearEverything(userId);
+      setMsg('Your week is cleared. Add new commitments and tasks to start fresh.');
+      await load();
+    } catch (e) {
+      setErr(e.message);
+    } finally {
+      setClearing(false);
     }
   }
 
@@ -202,6 +223,17 @@ function Settings({ session }) {
             </button>
           </>
         )}
+      </section>
+
+      <section className="card">
+        <h2>Start over</h2>
+        <p className="muted">
+          Done with this week? Clear every commitment, task and plan in one step, so you can enter a new week from scratch. Your
+          settings above stay the same.
+        </p>
+        <button type="button" className="btn btn-danger btn-block" onClick={clearAll} disabled={clearing}>
+          {clearing ? 'Clearing…' : 'Clear my week'}
+        </button>
       </section>
 
       <section className="card account">
