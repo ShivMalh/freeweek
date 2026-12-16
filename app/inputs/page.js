@@ -75,7 +75,7 @@ const emptyEvent = () => ({
   which: 0,
 });
 
-const DURATIONS = [15, 30, 45, 60, 75, 90, 120, 150, 180, 240];
+const DURATIONS = [15, 30, 45, 60, 90, 120, 150, 180, 240];
 
 // "1h anytime 6 AM – 9 PM" for flexible commitments, "9 AM – 10 AM" for fixed ones
 function eventTimeLabel(ev) {
