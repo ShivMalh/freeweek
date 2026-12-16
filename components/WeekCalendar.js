@@ -4,6 +4,7 @@
 // Grey = fixed commitments, grey with a stripe = flexible commitments (the slot the planner chose),
 // colors = task sessions, soft green = free time, dashed = a flexible window not placed yet.
 
+import { useEffect, useRef } from 'react';
 import { DAY_SHORT, dateLabel, fmtTime, fmtRange } from '../lib/dates';
 
 const PX_PER_MIN = 0.8; // 48px per hour
@@ -35,6 +36,16 @@ function withLanes(items) {
 }
 
 export default function WeekCalendar({ summary, weekStart, startDay, today, nowMin, selected, onSelectDay, onSelectItem, selectedItem }) {
+  // On a narrow phone the grid scrolls sideways: bring today's column into view on load
+  const ref = useRef(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || today < 0 || el.scrollWidth <= el.clientWidth) return;
+    const col = el.querySelectorAll('.cal-col')[today];
+    const gutter = el.querySelector('.cal-gutter')?.offsetWidth || 0;
+    if (col) el.scrollLeft = Math.max(0, col.offsetLeft - gutter);
+  }, [today, weekStart]);
+
   const top = Math.floor(summary.wake / 60) * 60;
   const bottom = Math.ceil(summary.sleep / 60) * 60;
   const y = (m) => (m - top) * PX_PER_MIN;
@@ -43,7 +54,7 @@ export default function WeekCalendar({ summary, weekStart, startDay, today, nowM
   for (let h = top; h <= bottom; h += 60) hours.push(h);
 
   return (
-    <div className="calendar" role="grid" aria-label="Week calendar">
+    <div className="calendar" role="grid" aria-label="Week calendar" ref={ref}>
       <div className="cal-head">
         <div className="cal-gutter" />
         {summary.days.map((d) => (
