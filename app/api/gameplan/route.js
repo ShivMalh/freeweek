@@ -8,7 +8,7 @@ import { fallbackNotes, weekForPrompt } from '../../../lib/notes';
 import { DAY_NAMES } from '../../../lib/dates';
 
 export const runtime = 'nodejs';
-export const maxDuration = 30;
+export const maxDuration = 60;
 
 function pickProvider() {
   const model = process.env.AI_MODEL;
@@ -40,19 +40,27 @@ ${weekText}`;
 }
 
 async function callAI(provider, prompt) {
-  const signal = AbortSignal.timeout(25000);
+  const signal = AbortSignal.timeout(45000);
   if (provider.name === 'gemini') {
-    const send = () =>
+    // Low thinking: the default "thinking" can take close to a minute on busy days,
+    // while low answers in about 4 seconds. Short coaching notes don't need deep reasoning.
+    const send = (lowThinking = true) =>
       fetch(`https://generativelanguage.googleapis.com/v1beta/models/${provider.model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': provider.key },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.6,
+            ...(lowThinking ? { thinkingConfig: { thinkingLevel: 'low' } } : {}),
+          },
         }),
         signal,
       });
     let res = await send();
+    // An older model set through AI_MODEL may not accept thinkingLevel: retry without it
+    if (res.status === 400) res = await send(false);
     // "Model is experiencing high demand" / rate limit: these fail fast, so try once more
     if (res.status === 503 || res.status === 429) {
       await new Promise((r) => setTimeout(r, 1500));
