@@ -3,9 +3,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/AppShell';
-import { ItemRow, Notice, StressPill, WeekStylePicker, WEEK_STYLE_OPTIONS } from '../../components/ui';
+import { ItemRow, Notice, StressPill, UndoText, WeekStylePicker, WEEK_STYLE_OPTIONS } from '../../components/ui';
 import WeekCalendar, { CalendarLegend } from '../../components/WeekCalendar';
-import { loadWeekView, generatePlan, saveWeekStyle, moveBlock, skipFlexBlock, completeTask, deleteTask } from '../../lib/data';
+import { loadWeekView, generatePlan, saveWeekStyle, moveBlock, skipFlexBlock, completeTask, deleteTask, reopenTask } from '../../lib/data';
 import { DAY_NAMES, dateLabel, fmtDuration, fmtRange, nowMinutes, todayIndex, toHHMM, toMin, weekStartISO } from '../../lib/dates';
 import { urgencyOf } from '../../lib/urgency';
 
@@ -304,8 +304,29 @@ function ItemDetail({ item, day, summary, weekStart, startDay, task, onClose, on
     );
   }
 
-  function finishTask() {
-    run(() => completeTask(task), `Nice. "${task.title}" is done and its other sessions were removed.`);
+  async function finishTask() {
+    setWorking(true);
+    setErr('');
+    try {
+      const removed = await completeTask(task);
+      await onChanged(
+        <UndoText
+          onUndo={async () => {
+            try {
+              await reopenTask(task, removed);
+              await onChanged(`Undone. "${task.title}" is back on your list and in your calendar.`);
+            } catch (e) {
+              setErr(e.message);
+            }
+          }}
+        >
+          Nice. &quot;{task.title}&quot; is done, so its sessions were cleared from your calendar.
+        </UndoText>
+      );
+    } catch (e) {
+      setErr(e.message);
+      setWorking(false);
+    }
   }
 
   function removeTask() {
@@ -355,6 +376,9 @@ function ItemDetail({ item, day, summary, weekStart, startDay, task, onClose, on
             </button>
           )}
         </div>
+      )}
+      {changeable && !moving && isTask && task && (
+        <span className="u-hint">&quot;Mark task done&quot; finishes the whole task and clears its sessions. You can undo it.</span>
       )}
 
       {changeable && moving && (

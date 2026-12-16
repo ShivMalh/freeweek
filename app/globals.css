@@ -443,10 +443,22 @@ label.check input { width: 18px; height: 18px; accent-color: var(--primary); }
   border: 2px solid var(--c-free-strong); background: #fff;
 }
 .check-btn:hover { background: var(--c-free); }
+.check-btn.mini { display: inline-block; width: 14px; height: 14px; border-width: 1.5px; vertical-align: -2px; margin-right: 2px; }
+.done-btn {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none;
+  background: none; border: none; padding: 2px 0; width: 40px;
+}
+.done-btn .done-label { font-size: 10px; font-weight: 700; color: var(--c-free-strong); text-transform: uppercase; letter-spacing: 0.04em; }
+.done-btn:hover .check-btn { background: var(--c-free); }
+.list-hint { margin: 2px 4px -4px; font-size: 13px; color: var(--muted); }
+.undo-btn {
+  background: none; border: none; padding: 0 2px; font-weight: 700; color: inherit;
+  text-decoration: underline; text-underline-offset: 2px;
+}
 .check-btn.checked { background: var(--c-free-strong); }
 .strike { text-decoration: line-through; color: var(--muted); }
 .done-section { text-align: center; display: flex; flex-direction: column; gap: 8px; }
-.muted-list li { opacity: 0.75; }
+.muted-list li { opacity: 0.75; text-align: left; }
 
 /* ---------- urgency ---------- */
 .urgency-options { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

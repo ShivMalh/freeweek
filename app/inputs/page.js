@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/AppShell';
-import { EVENT_TYPES, TASK_TYPES, Notice, labelOf } from '../../components/ui';
-import { loadEditableEvents, saveEvents, deleteEvent, loadTasks, saveTask, deleteTask, completeTask } from '../../lib/data';
+import { EVENT_TYPES, TASK_TYPES, Notice, UndoText, labelOf } from '../../components/ui';
+import { loadEditableEvents, saveEvents, deleteEvent, loadTasks, saveTask, deleteTask, completeTask, reopenTask } from '../../lib/data';
 import { URGENCY, urgencyOf } from '../../lib/urgency';
 import { DAY_NAMES, DAY_SHORT, fmtRange, fmtDuration, toMin, todayIndex, weekStartISO, dayIndex, isoDate, parseISO } from '../../lib/dates';
 
@@ -365,8 +365,27 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
 
   async function finish(t) {
     try {
-      await completeTask(t);
-      setMsg(`Nice. "${t.title}" is done.`);
+      const removed = await completeTask(t);
+      setMsg(
+        <UndoText onUndo={() => reopen(t, removed, true)}>
+          Nice. &quot;{t.title}&quot; is done{removed.length ? ' and its planned sessions were cleared' : ''}.
+        </UndoText>
+      );
+      await reload();
+    } catch (e2) {
+      setErr(e2.message);
+    }
+  }
+
+  // Un-finish a task. Right after finishing (Undo) its sessions go back on the calendar too.
+  async function reopen(t, restore = [], isUndo = false) {
+    try {
+      await reopenTask(t, restore);
+      setMsg(
+        isUndo && restore.length
+          ? `Undone. "${t.title}" is back on your list and in your calendar.`
+          : `"${t.title}" is back on your list. Re-plan your week to schedule it.`
+      );
       await reload();
     } catch (e2) {
       setErr(e2.message);
@@ -459,12 +478,20 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
       {open.length === 0 ? (
         <p className="empty">No open tasks. Add what you need to get done this week.</p>
       ) : (
+        <>
+        <p className="list-hint">
+          <span className="check-btn mini" aria-hidden="true" /> Tap <strong>Done</strong> when you finish a task. It moves to your
+          finished list, and you can undo it.
+        </p>
         <ul className="list">
           {open.map((t) => {
             const left = t.remaining_minutes ?? t.est_minutes;
             return (
               <li key={t.id} className={editing?.id === t.id ? 'editing' : ''}>
-                <button type="button" className="check-btn" onClick={() => finish(t)} aria-label={`Mark ${t.title} done`} />
+                <button type="button" className="done-btn" onClick={() => finish(t)} aria-label={`Mark ${t.title} done`} title="Mark this task finished">
+                  <span className="check-btn" aria-hidden="true" />
+                  <span className="done-label">Done</span>
+                </button>
                 <div className="list-main">
                   <span className="list-title">{t.title}</span>
                   <span className="list-meta">
@@ -484,6 +511,7 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
             );
           })}
         </ul>
+        </>
       )}
 
       {done.length > 0 && (
@@ -498,8 +526,14 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
                   <span className="check-btn checked" aria-hidden="true" />
                   <div className="list-main">
                     <span className="list-title strike">{t.title}</span>
-                    <span className="list-meta">{labelOf(TASK_TYPES, t.category)}</span>
+                    <span className="list-meta">
+                      {labelOf(TASK_TYPES, t.category)}
+                      {t.completed_at ? ` · finished ${new Date(t.completed_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}` : ''}
+                    </span>
                   </div>
+                  <button type="button" className="icon-btn" onClick={() => reopen(t)} title="Put this task back on your list">
+                    Not done
+                  </button>
                   <button type="button" className="icon-btn danger" onClick={() => remove(t)}>
                     Delete
                   </button>

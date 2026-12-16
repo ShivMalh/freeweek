@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { fmtTime, fmtDuration, fmtRange } from '../lib/dates';
 import { urgencyOf } from '../lib/urgency';
 
@@ -110,6 +111,27 @@ export function FreeRow({ start, end }) {
         </span>
       </div>
     </li>
+  );
+}
+
+// Message with an Undo button, for use inside a <Notice>
+export function UndoText({ children, onUndo }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <>
+      {children}{' '}
+      <button
+        type="button"
+        className="undo-btn"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          await onUndo();
+        }}
+      >
+        {busy ? 'Undoing…' : 'Undo'}
+      </button>
+    </>
   );
 }
 
