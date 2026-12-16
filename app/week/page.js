@@ -58,7 +58,10 @@ function Week({ session }) {
       setMsg(
         `Planned ${sessions} session${sessions === 1 ? '' : 's'}${flex ? ` and picked times for ${flex} flexible commitment${flex === 1 ? '' : 's'}` : ''}${ai ? ' and wrote your AI game plans' : ''}.` +
           (r.tightDays.length ? ' Some days dip below your free-time goal so urgent work gets done.' : '') +
-          (r.late.length ? ` ${r.late.map((l) => l.title).join(', ')} couldn't fit in ${r.late[0].frame} and went later in the week.` : '')
+          (r.late.length ? ` ${r.late.map((l) => l.title).join(', ')} couldn't fit in ${r.late[0].frame} and went later in the week.` : '') +
+          (r.offTime?.length
+            ? ` Your ${r.offTime.map((o) => o.pref).filter((v, i, a) => a.indexOf(v) === i).join('/')} time was taken by commitments, so ${r.offTime.map((o) => o.title).join(', ')} went at another time. Tap it in the calendar to move it.`
+            : '')
       );
       if (r.notes.aiError) setErr(`AI game plans unavailable, so simple ones were used instead. Reason: ${r.notes.aiError}`);
       await load();

@@ -6,6 +6,7 @@ import AppShell from '../../components/AppShell';
 import { EVENT_TYPES, TASK_TYPES, Notice, UndoText, labelOf } from '../../components/ui';
 import { loadEditableEvents, saveEvents, deleteEvent, loadTasks, saveTask, deleteTask, completeTask, reopenTask } from '../../lib/data';
 import { URGENCY, urgencyOf } from '../../lib/urgency';
+import { TIME_PREFS } from '../../lib/scheduler';
 import { DAY_NAMES, DAY_SHORT, fmtRange, fmtDuration, toMin, todayIndex, weekStartISO, dayIndex, isoDate, parseISO } from '../../lib/dates';
 
 export default function InputsPage() {
@@ -301,7 +302,17 @@ function EventsTab({ events, reload, setErr, setMsg }) {
 }
 
 // ---------------------------------------------------------------- tasks
-const emptyTask = () => ({ title: '', category: 'assignment', est_minutes: 60, deadline: '', priority: 2 });
+const emptyTask = () => ({ title: '', category: 'assignment', est_minutes: 60, deadline: '', priority: 2, time_pref: '' });
+
+// Optional time of day; '' = any time (the default)
+const TIME_PREF_OPTIONS = [{ value: '', label: 'Any time' }, ...Object.entries(TIME_PREFS).map(([value, p]) => ({ value, label: p.label }))];
+const TIME_PREF_HINTS = {
+  '': 'FreeWeek picks the best open time.',
+  morning: 'Placed before noon, around your commitments.',
+  afternoon: 'Placed between noon and 5 PM, around your commitments.',
+  evening: 'Placed between 5 and 9 PM, around your commitments.',
+  night: 'Placed after 9 PM, before your bedtime.',
+};
 
 function dueLabel(deadline) {
   if (!deadline) return 'No deadline';
@@ -328,7 +339,7 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
 
   function startEdit(t) {
     setEditing(t);
-    setForm({ title: t.title, category: t.category, est_minutes: t.est_minutes, deadline: t.deadline || '', priority: t.priority });
+    setForm({ title: t.title, category: t.category, est_minutes: t.est_minutes, deadline: t.deadline || '', priority: t.priority, time_pref: t.time_pref || '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
   function cancel() {
@@ -350,6 +361,8 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
           est_minutes: Math.round(est),
           deadline: form.deadline || null,
           priority: Number(form.priority),
+          // Only sent when used, so tasks still save if the time_pref column hasn't been added yet
+          ...(form.time_pref || editing?.time_pref ? { time_pref: form.time_pref || null } : {}),
         },
         editing
       );
@@ -463,6 +476,26 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
           <input type="date" value={form.deadline} onChange={set('deadline')} />
           <span className="u-hint">A close deadline raises the urgency automatically.</span>
         </label>
+        <div className="field">
+          <span className="field-label">
+            Best time of day <span className="optional">(optional)</span>
+          </span>
+          <div className="segmented small" role="radiogroup" aria-label="Best time of day">
+            {TIME_PREF_OPTIONS.map((o) => (
+              <button
+                type="button"
+                role="radio"
+                key={o.value || 'any'}
+                aria-checked={form.time_pref === o.value}
+                className={form.time_pref === o.value ? 'on' : ''}
+                onClick={() => setForm({ ...form, time_pref: o.value })}
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <span className="u-hint">{TIME_PREF_HINTS[form.time_pref] || TIME_PREF_HINTS['']}</span>
+        </div>
         <div className="form-actions">
           {editing && (
             <button type="button" className="btn btn-ghost" onClick={cancel}>
@@ -499,6 +532,7 @@ function TasksTab({ tasks, reload, setErr, setMsg }) {
                     <span className={`tag cat-${t.category}`}>{labelOf(TASK_TYPES, t.category)}</span>
                     {fmtDuration(left)}
                     {left !== t.est_minutes ? ` left of ${fmtDuration(t.est_minutes)}` : ''} · {dueLabel(t.deadline)}
+                    {TIME_PREFS[t.time_pref] ? ` · ${TIME_PREFS[t.time_pref].label.toLowerCase()}` : ''}
                   </span>
                 </div>
                 <button type="button" className="icon-btn" onClick={() => startEdit(t)}>

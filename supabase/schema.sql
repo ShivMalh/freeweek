@@ -56,6 +56,9 @@ create table if not exists public.tasks (
 -- Urgency levels 1-4 (also upgrades databases created with the old 1-3 rule)
 alter table public.tasks drop constraint if exists tasks_priority_check;
 alter table public.tasks add constraint tasks_priority_check check (priority between 1 and 4);
+-- Optional best time of day for a task (null = any time)
+alter table public.tasks add column if not exists time_pref text
+  check (time_pref in ('morning', 'afternoon', 'evening', 'night'));
 
 -- 4. One plan per user per week (AI notes live here)
 create table if not exists public.plans (
