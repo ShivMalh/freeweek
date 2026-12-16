@@ -36,17 +36,25 @@ function withLanes(items) {
 }
 
 export default function WeekCalendar({ summary, weekStart, startDay, today, nowMin, selected, onSelectDay, onSelectItem, selectedItem }) {
-  // On a narrow phone the grid scrolls sideways: bring today's column into view on load
+  const top = Math.floor(summary.wake / 60) * 60;
+
+  // The hours scroll inside the calendar. On load, scroll to an hour before now (this week)
+  // or to the first thing planned (other weeks). On a narrow phone the grid also scrolls
+  // sideways: bring today's column into view.
   const ref = useRef(null);
   useEffect(() => {
     const el = ref.current;
-    if (!el || today < 0 || el.scrollWidth <= el.clientWidth) return;
+    if (!el) return;
+    const firstItem = Math.min(...summary.days.flatMap((d) => d.items.map((i) => i.start)), Infinity);
+    const target = today >= 0 && nowMin != null ? nowMin - 60 : firstItem - 30;
+    if (Number.isFinite(target)) el.scrollTop = Math.max(0, (target - top) * PX_PER_MIN);
+    if (today < 0 || el.scrollWidth <= el.clientWidth) return;
     const col = el.querySelectorAll('.cal-col')[today];
     const gutter = el.querySelector('.cal-gutter')?.offsetWidth || 0;
     if (col) el.scrollLeft = Math.max(0, col.offsetLeft - gutter);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [today, weekStart]);
 
-  const top = Math.floor(summary.wake / 60) * 60;
   const bottom = Math.ceil(summary.sleep / 60) * 60;
   const y = (m) => (m - top) * PX_PER_MIN;
   const height = y(bottom);
