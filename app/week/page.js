@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import AppShell from '../../components/AppShell';
-import { ItemRow, Notice, StressPill } from '../../components/ui';
+import { ItemRow, Notice, StressPill, WeekStylePicker, WEEK_STYLE_OPTIONS } from '../../components/ui';
 import WeekCalendar, { CalendarLegend } from '../../components/WeekCalendar';
-import { loadWeekView, generatePlan } from '../../lib/data';
-import { dateLabel, fmtDuration, fmtRange, nowMinutes, todayIndex, weekStartISO } from '../../lib/dates';
+import { loadWeekView, generatePlan, saveWeekStyle, moveBlock, skipFlexBlock, completeTask, deleteTask } from '../../lib/data';
+import { DAY_NAMES, dateLabel, fmtDuration, fmtRange, nowMinutes, todayIndex, toHHMM, toMin, weekStartISO } from '../../lib/dates';
 import { urgencyOf } from '../../lib/urgency';
 
 export default function WeekPage() {
@@ -91,6 +91,27 @@ function Week({ session }) {
   const highDays = active.filter((d) => d.stressLabel === 'High').length;
   const today = offset === 0 ? todayIndex() : -1;
   const day = summary.days[selected ?? Math.max(0, startDay)];
+  const weekStyle = data.profile.prefs.week_style || 'spread';
+
+  async function changeStyle(v) {
+    if (v === weekStyle) return;
+    const label = WEEK_STYLE_OPTIONS.find((o) => o.value === v).label;
+    setData({ ...data, profile: { ...data.profile, prefs: { ...data.profile.prefs, week_style: v } } });
+    try {
+      await saveWeekStyle(userId, v);
+      setMsg(`"${label}" saved. ${hasPlan ? 'Tap Re-plan my week to apply it.' : 'Your next plan will use it.'}`);
+    } catch (e) {
+      setErr(e.message);
+    }
+  }
+
+  // After a change made from the calendar: reload and keep showing the right day
+  async function afterChange(text, dayIndex) {
+    setSelectedItem(null);
+    if (dayIndex != null) setSelected(dayIndex);
+    setMsg(text);
+    await load();
+  }
 
   return (
     <>
@@ -106,7 +127,7 @@ function Week({ session }) {
           </div>
           <div className="hero-side">
             <span>
-              <strong>{blocks.filter((b) => b.day_of_week >= startDay).length}</strong> sessions planned
+              <strong>{blocks.filter((b) => b.task_id && b.day_of_week >= startDay).length}</strong> sessions planned
             </span>
             <span>
               <strong>{openTasks.length}</strong> open tasks
@@ -116,6 +137,12 @@ function Week({ session }) {
             </span>
           </div>
         </div>
+        {!nothingEntered && (
+          <div className="style-row">
+            <span className="style-q">How do you like your week?</span>
+            <WeekStylePicker dark value={weekStyle} onChange={changeStyle} disabled={busy} />
+          </div>
+        )}
         {nothingEntered ? (
           <Link href="/inputs" className="btn btn-primary btn-block">
             Add your commitments and tasks
@@ -194,7 +221,20 @@ function Week({ session }) {
             <span className="free-amt">{fmtDuration(day.freeMin)} free</span>
           </div>
         </div>
-        {selectedItem && <ItemDetail item={selectedItem} onClose={() => setSelectedItem(null)} />}
+        {selectedItem && (
+          <ItemDetail
+            key={`${selectedItem.kind}-${selectedItem.id}`}
+            item={selectedItem}
+            day={day}
+            summary={summary}
+            weekStart={weekStart}
+            startDay={startDay}
+            task={tasks.find((t) => t.id === selectedItem.task_id)}
+            onClose={() => setSelectedItem(null)}
+            onChanged={afterChange}
+            setErr={setErr}
+          />
+        )}
         {notes[day.index] && <p className="note">{notes[day.index]}</p>}
         {day.items.length ? (
           <ul className="items compact">
@@ -217,22 +257,143 @@ function Week({ session }) {
   );
 }
 
-function ItemDetail({ item, onClose }) {
-  const kind = item.kind === 'task' ? 'Task session' : item.flexible ? 'Flexible commitment (time picked by FreeWeek)' : 'Commitment';
+// Details for the block tapped in the calendar, with ways to change it:
+//   task session        Move · Mark task done · Delete task
+//   flexible commitment Move · Skip this time
+//   fixed commitment    edit it on the Add page
+function ItemDetail({ item, day, summary, weekStart, startDay, task, onClose, onChanged, setErr }) {
+  const [moving, setMoving] = useState(false);
+  const [working, setWorking] = useState(false);
+  const dur = item.end - item.start;
+  const [to, setTo] = useState({ day: Math.max(day.index, startDay), start: toHHMM(item.start) });
+
+  const isTask = item.kind === 'task';
+  const kind = isTask ? 'Task session' : item.flexible ? 'Flexible commitment (time picked by FreeWeek)' : 'Commitment';
   const status = { done: 'Done', partial: 'Partly done', skipped: 'Skipped' }[item.status];
+  const changeable = (isTask || item.flexible) && (!item.status || item.status === 'planned') && day.index >= startDay;
+
+  async function run(fn, text, dayIndex) {
+    setWorking(true);
+    setErr('');
+    try {
+      await fn();
+      await onChanged(text, dayIndex);
+    } catch (e) {
+      setErr(e.message);
+      setWorking(false);
+    }
+  }
+
+  function saveMove(e) {
+    e.preventDefault();
+    const s = toMin(to.start);
+    const en = s + dur;
+    const d = Number(to.day);
+    if (s < summary.wake || en > summary.sleep) {
+      return setErr(`Pick a time between your wake-up and bedtime (${fmtRange(summary.wake, summary.sleep)}).`);
+    }
+    if (d === startDay && startDay === todayIndex() && weekStart === weekStartISO(0) && s < nowMinutes()) {
+      return setErr('That time has already passed today.');
+    }
+    const clash = summary.days[d].items.find((i) => !(i.kind === item.kind && i.id === item.id) && i.start < en && s < i.end);
+    if (clash) return setErr(`That overlaps ${clash.title} (${fmtRange(clash.start, clash.end)}). Pick another time.`);
+    return run(
+      () => moveBlock(item, { day: d, start: toHHMM(s), end: toHHMM(en) }),
+      `Moved ${item.title} to ${DAY_NAMES[d]} at ${fmtRange(s, en)}. Re-planning will leave it there.`,
+      d
+    );
+  }
+
+  function finishTask() {
+    run(() => completeTask(task), `Nice. "${task.title}" is done and its other sessions were removed.`);
+  }
+
+  function removeTask() {
+    if (!window.confirm(`Delete the task "${task.title}"? All of its sessions are removed from your calendar.`)) return;
+    run(() => deleteTask(task.id), `Deleted "${task.title}".`);
+  }
+
+  function skipFlex() {
+    run(() => skipFlexBlock({ id: item.id }), `Skipped ${item.title} on ${day.name}. It won't be planned again this week.`);
+  }
+
   return (
     <div className="item-detail">
-      <div>
-        <strong>{item.title}</strong>
-        <span className="muted small">
-          {fmtRange(item.start, item.end)} · {fmtDuration(item.end - item.start)} · {kind}
-          {item.kind === 'task' && item.urgency ? ` · ${urgencyOf(item.urgency).label}` : ''}
-          {status ? ` · ${status}` : ''}
-        </span>
+      <div className="item-detail-head">
+        <div>
+          <strong>{item.title}</strong>
+          <span className="muted small">
+            {fmtRange(item.start, item.end)} · {fmtDuration(dur)} · {kind}
+            {isTask && item.urgency ? ` · ${urgencyOf(item.urgency).label}` : ''}
+            {status ? ` · ${status}` : ''}
+            {item.pinned ? ' · Moved by you' : ''}
+          </span>
+        </div>
+        <button type="button" className="notice-x" onClick={onClose} aria-label="Close details">
+          ×
+        </button>
       </div>
-      <button type="button" className="notice-x" onClick={onClose} aria-label="Close details">
-        ×
-      </button>
+
+      {changeable && !moving && (
+        <div className="detail-actions">
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setMoving(true)} disabled={working}>
+            Move
+          </button>
+          {isTask && task && (
+            <>
+              <button type="button" className="btn btn-done btn-small" onClick={finishTask} disabled={working}>
+                Mark task done
+              </button>
+              <button type="button" className="btn btn-danger btn-small" onClick={removeTask} disabled={working}>
+                Delete task
+              </button>
+            </>
+          )}
+          {item.flexible && (
+            <button type="button" className="btn btn-ghost btn-small" onClick={skipFlex} disabled={working}>
+              Skip this time
+            </button>
+          )}
+        </div>
+      )}
+
+      {changeable && moving && (
+        <form className="move-form" onSubmit={saveMove}>
+          <div className="row-2">
+            <label>
+              Day
+              <select value={to.day} onChange={(e) => setTo({ ...to, day: e.target.value })}>
+                {DAY_NAMES.map((n, i) =>
+                  i < startDay ? null : (
+                    <option key={n} value={i}>
+                      {n}
+                    </option>
+                  )
+                )}
+              </select>
+            </label>
+            <label>
+              Starts at
+              <input type="time" step={900} value={to.start} onChange={(e) => setTo({ ...to, start: e.target.value })} required />
+            </label>
+          </div>
+          <span className="u-hint">Keeps its length ({fmtDuration(dur)}).</span>
+          <div className="detail-actions">
+            <button type="button" className="btn btn-ghost btn-small" onClick={() => setMoving(false)} disabled={working}>
+              Cancel
+            </button>
+            <button className="btn btn-primary btn-small" disabled={working}>
+              {working ? 'Moving…' : 'Move it'}
+            </button>
+          </div>
+        </form>
+      )}
+
+      {!isTask && !item.flexible && (
+        <p className="muted small detail-note">
+          Fixed commitments are changed on the <Link href="/inputs">Add</Link> page.
+        </p>
+      )}
     </div>
   );
 }

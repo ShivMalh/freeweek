@@ -19,7 +19,35 @@ export const TASK_TYPES = [
   { value: 'other', label: 'Other' },
 ];
 
-export const labelOf = (list, value) => list.find((x) => x.value === value)?.label || value;
+// How the planner lays out the week (see WEEK_STYLES in lib/scheduler.js)
+export const WEEK_STYLE_OPTIONS = [
+  { value: 'spread', label: 'Spread out', hint: 'A little each day' },
+  { value: 'early', label: 'Get ahead', hint: 'Early, then free' },
+  { value: 'sunday', label: 'Sunday reset', hint: 'Catch up Sunday' },
+];
+
+export function WeekStylePicker({ value, onChange, disabled, dark }) {
+  return (
+    <div className={`style-picker ${dark ? 'dark' : ''}`} role="radiogroup" aria-label="How to lay out your week">
+      {WEEK_STYLE_OPTIONS.map((o) => (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={value === o.value}
+          key={o.value}
+          className={value === o.value ? 'on' : ''}
+          onClick={() => onChange(o.value)}
+          disabled={disabled}
+        >
+          <span className="sp-name">{o.label}</span>
+          <span className="sp-hint">{o.hint}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export const labelOf =(list, value) => list.find((x) => x.value === value)?.label || value;
 
 export function StressPill({ label }) {
   return <span className={`pill stress-${String(label).toLowerCase()}`}>{label} stress</span>;

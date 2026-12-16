@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import AppShell from '../../components/AppShell';
-import { Notice } from '../../components/ui';
+import { Notice, WeekStylePicker } from '../../components/ui';
 import { loadProfile, saveProfile, loadStats, resetLearning } from '../../lib/data';
 import { supabase } from '../../lib/supabase';
 
@@ -136,6 +136,19 @@ function Settings({ session }) {
             ))}
           </select>
         </label>
+        <div className="field">
+          <span className="field-label">How do you like your week laid out?</span>
+          <WeekStylePicker value={prefs.week_style || 'spread'} onChange={(v) => setPrefs({ ...prefs, week_style: v })} />
+          <span className="u-hint">
+            {
+              {
+                spread: 'Tasks are spread evenly, so no day gets buried.',
+                early: 'Tasks are packed into the first days so the end of your week is free.',
+                sunday: 'Sunday takes the bulk of your tasks to warm up for the week; anything urgent still happens sooner.',
+              }[prefs.week_style || 'spread']
+            }
+          </span>
+        </div>
         <button className="btn btn-primary btn-block" disabled={saving}>
           {saving ? 'Saving…' : isNew ? 'Save and add my week' : 'Save'}
         </button>

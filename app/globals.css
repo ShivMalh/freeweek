@@ -371,10 +371,38 @@ label.check input { width: 18px; height: 18px; accent-color: var(--primary); }
 .cal-free-swatch { background: var(--c-free); }
 .cal-legend i.cal-due-swatch { width: 8px; height: 8px; border-radius: 50%; background: #c8462f; }
 .item-detail {
-  display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+  display: flex; flex-direction: column; gap: 10px;
   margin-top: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg);
 }
-.item-detail > div { display: flex; flex-direction: column; gap: 2px; }
+.item-detail-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.item-detail-head > div { display: flex; flex-direction: column; gap: 2px; }
+.detail-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.move-form { display: flex; flex-direction: column; gap: 8px; }
+.move-form .detail-actions { justify-content: flex-end; }
+.detail-note { margin: 0; }
+.btn-danger { background: #fbe1dc; color: #a33b2a; }
+.btn-danger:hover:not(:disabled) { background: #f6cfc6; }
+.cal-item.pinned::after {
+  content: ''; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px;
+  border-radius: 50%; background: var(--ink); opacity: 0.55;
+}
+
+/* week style picker: three small buttons */
+.style-row { display: flex; flex-direction: column; gap: 6px; }
+.style-q { font-size: 13px; font-weight: 600; opacity: 0.9; }
+.style-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.style-picker button {
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  border: 1.5px solid var(--line); background: #fcfbf8; color: var(--ink);
+  border-radius: 12px; padding: 7px 4px;
+}
+.style-picker .sp-name { font-size: 13px; font-weight: 700; line-height: 1.2; }
+.style-picker .sp-hint { font-size: 11px; color: var(--muted); font-weight: 600; }
+.style-picker button.on { border-color: var(--primary); background: var(--primary-soft); box-shadow: inset 0 0 0 1px var(--primary); }
+.style-picker.dark button { background: rgba(255, 255, 255, 0.1); border-color: rgba(255, 255, 255, 0.25); color: #fff; }
+.style-picker.dark .sp-hint { color: rgba(255, 255, 255, 0.75); }
+.style-picker.dark button.on { background: #fff; border-color: #fff; color: var(--primary); box-shadow: none; }
+.style-picker.dark button.on .sp-hint { color: var(--primary); }
 .dot.flex { box-shadow: inset 0 0 0 2px #6d7a87; }
 .flex-tag { background: #e6eaef; color: #4b5560; }
 

@@ -42,15 +42,22 @@ ${weekText}`;
 async function callAI(provider, prompt) {
   const signal = AbortSignal.timeout(25000);
   if (provider.name === 'gemini') {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${provider.model}:generateContent`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': provider.key },
-      body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
-      }),
-      signal,
-    });
+    const send = () =>
+      fetch(`https://generativelanguage.googleapis.com/v1beta/models/${provider.model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': provider.key },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
+        }),
+        signal,
+      });
+    let res = await send();
+    // "Model is experiencing high demand" / rate limit: these fail fast, so try once more
+    if (res.status === 503 || res.status === 429) {
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await send();
+    }
     const data = await res.json();
     if (!res.ok) throw new Error(data?.error?.message || `Gemini error ${res.status}`);
     return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');

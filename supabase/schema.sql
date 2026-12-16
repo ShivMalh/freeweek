@@ -91,6 +91,11 @@ create table if not exists public.plan_blocks (
 create index if not exists plan_blocks_user_week on public.plan_blocks (user_id, week_start);
 -- Set when a block is the planned slot of a flexible commitment
 alter table public.plan_blocks add column if not exists event_id uuid references public.events(id) on delete cascade;
+-- Set when the user moved a block by hand: re-planning leaves it where they put it
+alter table public.plan_blocks add column if not exists pinned boolean not null default false;
+
+-- How the user likes their week laid out: 'spread', 'early' or 'sunday'
+alter table public.profiles add column if not exists week_style text not null default 'spread';
 
 -- Row Level Security: every user can only see and change their own rows
 alter table public.profiles enable row level security;

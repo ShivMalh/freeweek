@@ -115,7 +115,7 @@ export default function WeekCalendar({ summary, weekStart, startDay, today, nowM
                 <button
                   type="button"
                   key={`${i.kind}-${i.id}-${i.start}`}
-                  className={`cal-item ${cls} ${i.status && i.status !== 'planned' ? `st-${i.status}` : ''} ${isSel ? 'sel' : ''} ${h < 30 ? 'tiny' : ''}`}
+                  className={`cal-item ${cls} ${i.pinned ? 'pinned' : ''} ${i.status && i.status !== 'planned' ? `st-${i.status}` : ''} ${isSel ? 'sel' : ''} ${h < 30 ? 'tiny' : ''}`}
                   style={{
                     top: y(i.start),
                     height: Math.max(14, h - 2),
